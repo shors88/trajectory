@@ -243,6 +243,51 @@ final class TrajectoryCoreTests: XCTestCase {
         XCTAssertEqual(BalanceHistory.merge([new], [old]).map(\.net), [-50])
     }
 
+    func balanceDays(_ nets: [Int], from start: Date) -> [(day: Date, net: Int)] {
+        let calendar = Calendar.current, first = calendar.startOfDay(for: start)
+        return nets.enumerated().map { (calendar.date(byAdding: .day, value: $0.offset, to: first)!, $0.element) }
+    }
+
+    func testCheckLinesUpWhenScaleMatchesCalories() {
+        let calendar = Calendar.current, start = calendar.startOfDay(for: day)
+        let days = balanceDays(Array(repeating: -500, count: 28), from: start)
+        // 1 lb a week down, with a little noise.
+        let weights: [WeightEntry] = stride(from: 0, through: 28, by: 4).map { (i: Int) -> WeightEntry in
+            let date = calendar.date(byAdding: .hour, value: i * 24 + 8, to: start)!
+            let noise: Double = i % 8 == 0 ? 0.3 : -0.3
+            return WeightEntry(date: date, pounds: 180 - Double(i) / 7 + noise)
+        }
+        let check = BalanceHistory.check(days: days, weights: weights)!
+        XCTAssertEqual(check.predicted, -4, accuracy: 0.01)
+        XCTAssertEqual(check.actual, -4, accuracy: 0.6)
+        XCTAssertTrue(check.linesUp)
+        XCTAssertTrue(check.confident)
+    }
+
+    func testCheckSpotsAScaleFallingFasterAndSkipsMissingDays() {
+        let calendar = Calendar.current, start = calendar.startOfDay(for: day)
+        var days = balanceDays(Array(repeating: -250, count: 20), from: start)
+        days.remove(at: 5)
+        let weights = [WeightEntry(date: start.addingTimeInterval(8 * 3600), pounds: 170),
+                       WeightEntry(date: calendar.date(byAdding: .day, value: 14, to: start)!.addingTimeInterval(8 * 3600), pounds: 167)]
+        let check = BalanceHistory.check(days: days, weights: weights)!
+        XCTAssertEqual(check.spanDays, 14)
+        XCTAssertEqual(check.balanceDays, 13)
+        XCTAssertEqual(check.predicted, -13.0 * 250 / 3500, accuracy: 0.01)
+        XCTAssertEqual(check.actual, -3, accuracy: 0.01)
+        XCTAssertFalse(check.linesUp)
+        XCTAssertFalse(check.confident)
+        XCTAssertEqual(check.maintenanceOffset, 558)
+    }
+
+    func testCheckNeedsTwoWeighInsInsideTheBalances() {
+        let start = Calendar.current.startOfDay(for: day)
+        let days = balanceDays([-300, -300, -300], from: start)
+        XCTAssertNil(BalanceHistory.check(days: days, weights: [WeightEntry(date: start.addingTimeInterval(3600), pounds: 170)]))
+        XCTAssertNil(BalanceHistory.check(days: days, weights: [WeightEntry(date: start.addingTimeInterval(-86_400 * 30), pounds: 175),
+                                                                 WeightEntry(date: start.addingTimeInterval(3600), pounds: 170)]))
+    }
+
     func testCoachAddsRepsThenWeight() {
         func next(_ sets: [(Double, Int)]) -> LiftCoach.Suggestion? {
             LiftCoach.next(after: Exercise(name: "Bench", sets: sets.map { LiftSet(pounds: $0.0, reps: $0.1) }))

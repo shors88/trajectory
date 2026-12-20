@@ -43,6 +43,40 @@ struct BalanceCard: View {
         return summary.eaten - burned
     }
 
+    /// Does the scale agree with the calories? Shown under the chart.
+    @ViewBuilder private func scaleCheck(_ days: [Day]) -> some View {
+        let weights = WeightTrend.merge(store.data.weights, health.weights)
+        let check = BalanceHistory.check(days: days.map { ($0.date, $0.net) }, weights: weights)
+        let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false))
+        Text("Does the scale agree?").font(.subheadline.weight(.semibold))
+        if let check {
+            Text("From \(check.start.formatted(.dateTime.month().day())) to \(check.end.formatted(.dateTime.month().day())), calories predict "
+                 + "\(check.predicted.formatted(style)) lb and the scale trend shows \(check.actual.formatted(style)) lb.")
+                .font(.subheadline)
+            if check.linesUp {
+                Label("Lines up", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
+            } else {
+                Label("The scale is \(abs(check.gap).formatted(.number.precision(.fractionLength(1)))) lb \(check.gap < 0 ? "lower" : "higher") than the calories predict",
+                      systemImage: "exclamationmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+            }
+            if check.confident {
+                if !check.linesUp {
+                    Text("Your real maintenance may be about \(abs(check.maintenanceOffset).formatted()) cal a day \(check.maintenanceOffset > 0 ? "higher" : "lower") than the \(store.data.profile.maintenance.formatted()) you set.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Rough: \(check.weighIns) weigh-ins over \(check.spanDays) day\(check.spanDays == 1 ? "" : "s"). Water swings can move the scale a few pounds, so weigh in a few times a week for a firmer read.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if check.balanceDays < check.spanDays {
+                Text("\(check.spanDays - check.balanceDays) day\(check.spanDays - check.balanceDays == 1 ? " has" : "s have") no calories, so the prediction leaves \(check.spanDays - check.balanceDays == 1 ? "it" : "them") out.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        } else {
+            Text("Need at least 2 weigh-ins in this range to compare.").font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
     var body: some View {
         let dates = dates
         let days = days
@@ -69,6 +103,8 @@ struct BalanceCard: View {
                 .frame(height: 170)
                 Text("Green is below maintenance, orange above. Maintenance here means what you burned that day from your base number, steps and workouts, before your goal.")
                     .font(.caption).foregroundStyle(.secondary)
+                Divider()
+                scaleCheck(days)
             }
         }
         .task(id: dates.count) { for day in dates { await health.refresh(day) } }
