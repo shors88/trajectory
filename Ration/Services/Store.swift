@@ -30,7 +30,7 @@ final class Store {
         }
     }
 
-    static var defaultURL: URL { URL.documentsDirectory.appending(path: "ration.json") }
+    nonisolated static var defaultURL: URL { URL.documentsDirectory.appending(path: "ration.json") }
 
     static let decoder: JSONDecoder = {
         let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d

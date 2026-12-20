@@ -71,6 +71,12 @@ final class RationCoreTests: XCTestCase {
         XCTAssertGreaterThan(lines.reduce(0) { $0 + $1.calories }, 2460)
     }
 
+    func testSpareCaloriesGoToTheMealOutNotAHugeSnack() {
+        let plan = DayPlan(day: day, eventName: "Dinner", eventHour: 19, eventCalories: 900)
+        let lines = Rationer.ration(remaining: 1800, eaten: [.breakfast, .lunch], plan: plan, hour: 14)
+        XCTAssertEqual(lines.map(\.calories), [300, 1500])
+    }
+
     func testEatenAndPastMealsAreLeftOut() {
         let lines = Rationer.ration(remaining: 1500, eaten: [.lunch], plan: nil, hour: 14)
         XCTAssertEqual(lines.map(\.title), ["Snack", "Dinner"])

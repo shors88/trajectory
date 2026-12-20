@@ -24,6 +24,7 @@ enum MealSlot: String, Codable, CaseIterable, Identifiable {
     }
     static func at(hour: Double) -> MealSlot {
         switch hour {
+        case ..<4: .snack
         case 4..<11: .breakfast
         case 11..<15: .lunch
         case 15..<17.5: .snack

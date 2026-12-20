@@ -130,9 +130,19 @@ enum Rationer {
                                         calories: held, hour: plan.eventHour, isEvent: true))
             }
         }
-        let weight = slots.reduce(0) { $0 + $1.weight }
+        // A snack stays a snack. Anything above that goes to the other meals, or to the meal out.
+        let snackCap = 300.0
+        var pool = Double(left)
+        var weight = slots.reduce(0) { $0 + $1.weight }
+        if slots.contains(.snack), pool * MealSlot.snack.weight / weight > snackCap, slots.count > 1 || !lines.isEmpty {
+            slots.removeAll { $0 == .snack }
+            lines.append(RationLine(title: MealSlot.snack.title, calories: Int(snackCap), hour: MealSlot.snack.hour))
+            pool -= snackCap
+            weight -= MealSlot.snack.weight
+            if slots.isEmpty { lines[0].calories += Int(pool) }
+        }
         for slot in slots {
-            let share = Double(left) * slot.weight / weight
+            let share = pool * slot.weight / weight
             lines.append(RationLine(title: slot.title, calories: Int((share / 10).rounded(.down)) * 10, hour: slot.hour))
         }
         return lines.sorted { $0.hour < $1.hour }
