@@ -219,6 +219,30 @@ final class TrajectoryCoreTests: XCTestCase {
         XCTAssertEqual(result.entries[1].pounds, 165)
     }
 
+    // MARK: Written-down daily balances
+
+    func testBalanceImportReadsSignedNumbers() {
+        let found = BalanceHistory.parse("2025-01-02 -400\n2025-01-03 +250\n# note\n\n2025-01-04 90\n2025-02-30 -10\nnot a line")
+        XCTAssertEqual(found.entries.map(\.net), [-400, 250, 90])
+        XCTAssertEqual(found.skipped, ["2025-02-30 -10", "not a line"])
+    }
+
+    func testLoggedFoodBeatsWrittenDownBalance() {
+        let calendar = Calendar.current
+        let a = calendar.startOfDay(for: day), b = calendar.date(byAdding: .day, value: 1, to: a)!
+        let imported = [DailyBalance(day: a, net: -300), DailyBalance(day: b, net: 600)]
+        let days = BalanceHistory.days(logged: [b.addingTimeInterval(3600 * 9): -100], imported: imported)
+        XCTAssertEqual(days.map(\.net), [-300, -100])
+        XCTAssertEqual(BalanceHistory.summary(days.map(\.net))?.average, -200)
+        XCTAssertEqual(BalanceHistory.summary([-500])!.poundsPerWeek, -1, accuracy: 0.001)
+        XCTAssertNil(BalanceHistory.summary([]))
+    }
+
+    func testNewBalanceReplacesThatDay() {
+        let old = DailyBalance(day: day, net: 100), new = DailyBalance(day: day.addingTimeInterval(60), net: -50)
+        XCTAssertEqual(BalanceHistory.merge([new], [old]).map(\.net), [-50])
+    }
+
     func testCoachAddsRepsThenWeight() {
         func next(_ sets: [(Double, Int)]) -> LiftCoach.Suggestion? {
             LiftCoach.next(after: Exercise(name: "Bench", sets: sets.map { LiftSet(pounds: $0.0, reps: $0.1) }))

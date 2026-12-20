@@ -33,6 +33,10 @@ enum Demo {
                 Exercise(name: "Overhead Press", sets: [LiftSet(pounds: top - 60, reps: 8), LiftSet(pounds: top - 60, reps: 7)]),
             ], cardio: week % 2 == 0 ? Cardio(miles: 3) : nil))
         }
+        // Older days written down by hand, before food was logged in the app.
+        for back in 2..<30 where back % 9 != 0 {
+            data.balances.append(DailyBalance(day: calendar.startOfDay(for: at(back, 12)), net: Int(sin(Double(back) * 1.3) * 700) - 250))
+        }
         return data
     }
 }

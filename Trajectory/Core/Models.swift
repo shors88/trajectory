@@ -136,6 +136,8 @@ struct AppData: Codable, Equatable {
     var plans: [DayPlan] = []
     var sleep: [SleepEntry] = []
     var templates: [WorkoutTemplate] = []
+    /// Daily balances written down before food was logged here.
+    var balances: [DailyBalance] = []
 }
 
 // Missing fields fall back to defaults, so data saved by an older build always opens in a newer one.
@@ -156,6 +158,7 @@ extension AppData {
         workouts = try c.decodeIfPresent([WorkoutSession].self, forKey: .workouts) ?? []
         plans = try c.decodeIfPresent([DayPlan].self, forKey: .plans) ?? []
         sleep = try c.decodeIfPresent([SleepEntry].self, forKey: .sleep) ?? []
+        balances = try c.decodeIfPresent([DailyBalance].self, forKey: .balances) ?? []
     }
 }
 

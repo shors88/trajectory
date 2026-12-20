@@ -57,6 +57,15 @@ final class Store {
         if problem == nil, found.skipped.isEmpty { try? FileManager.default.removeItem(at: file) }
     }
 
+    /// Past daily balances ("2025-03-04 -450" per line) copied into Documents from a computer, read once.
+    func importBalanceInbox(_ file: URL = URL.documentsDirectory.appending(path: "balance-import.txt")) {
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
+        let found = BalanceHistory.parse(text)
+        guard !found.entries.isEmpty else { return }
+        addBalances(found.entries)
+        if problem == nil, found.skipped.isEmpty { try? FileManager.default.removeItem(at: file) }
+    }
+
     // MARK: Backup
 
     func backupFile() throws -> URL {
@@ -106,6 +115,10 @@ final class Store {
     /// One weight per day; a new one replaces that day's.
     func addWeights(_ entries: [WeightEntry]) {
         data.weights = WeightTrend.merge(entries, data.weights)
+    }
+    /// One balance per day; a new one replaces that day's.
+    func addBalances(_ entries: [DailyBalance]) {
+        data.balances = BalanceHistory.merge(entries, data.balances)
     }
     func saveMeal(_ food: FoodEntry) {
         data.savedMeals.removeAll { $0.name.lowercased() == food.name.lowercased() }

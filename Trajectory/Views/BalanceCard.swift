@@ -15,12 +15,24 @@ struct BalanceCard: View {
         var id: Date { date }
     }
 
+    private var earliest: Date {
+        let calendar = Calendar.current, today = calendar.startOfDay(for: now)
+        return max(since, calendar.date(byAdding: .day, value: -90, to: today) ?? today)
+    }
+
     /// Finished days with food logged, at most 90 back. Days with nothing logged are left out, not counted as zero.
     private var dates: [Date] {
         let calendar = Calendar.current, today = calendar.startOfDay(for: now)
-        let earliest = calendar.date(byAdding: .day, value: -90, to: today) ?? today
         return Set(store.data.foods.map { calendar.startOfDay(for: $0.date) })
-            .filter { $0 < today && $0 >= max(since, earliest) }.sorted()
+            .filter { $0 < today && $0 >= earliest }.sorted()
+    }
+
+    /// Logged days plus written-down balances for days with no food logged.
+    private var days: [Day] {
+        let today = Calendar.current.startOfDay(for: now)
+        let logged = Dictionary(uniqueKeysWithValues: dates.map { ($0, net($0)) })
+        let imported = store.data.balances.filter { $0.day < today && $0.day >= earliest }
+        return BalanceHistory.days(logged: logged, imported: imported).map { Day(date: $0.day, net: $0.net) }
     }
 
     private func net(_ day: Date) -> Int {
@@ -33,8 +45,9 @@ struct BalanceCard: View {
 
     var body: some View {
         let dates = dates
-        let days = dates.map { Day(date: $0, net: net($0)) }
-        let average = days.isEmpty ? 0 : days.reduce(0) { $0 + $1.net } / days.count
+        let days = days
+        let summary = BalanceHistory.summary(days.map(\.net))
+        let average = summary?.average ?? 0
         Card {
             Text("Against maintenance").font(.headline)
             if days.isEmpty {
@@ -42,8 +55,8 @@ struct BalanceCard: View {
             } else {
                 Text("\(abs(average).formatted()) cal \(average <= 0 ? "below" : "above")")
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                Text("a day on average over \(days.count) logged day\(days.count == 1 ? "" : "s"), about "
-                     + "\((abs(Double(average)) * 7 / 3500).formatted(.number.precision(.fractionLength(1)))) lb a week \(average <= 0 ? "lost" : "gained")")
+                Text("a day on average over \(days.count) day\(days.count == 1 ? "" : "s"), about "
+                     + "\(abs(summary?.poundsPerWeek ?? 0).formatted(.number.precision(.fractionLength(1)))) lb a week \(average <= 0 ? "lost" : "gained")")
                     .font(.subheadline).foregroundStyle(.secondary)
                 Chart {
                     ForEach(days) { day in

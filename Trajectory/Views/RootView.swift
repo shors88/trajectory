@@ -43,13 +43,13 @@ struct RootView: View {
             Button("OK") {}
         } message: { Text(store.problem ?? "") }
         .task {
-            if !Self.isDemo { store.importInbox() }
+            if !Self.isDemo { store.importInbox(); store.importBalanceInbox() }
             if welcomed && !Self.isDemo { await start() }
         }
         .onChange(of: phase) {
             guard phase == .active else { return }
             now = Date()
-            if !Self.isDemo { store.importInbox() }
+            if !Self.isDemo { store.importInbox(); store.importBalanceInbox() }
             Task { await refresh() }
         }
         // Keeps the day and the step projection current while the app stays open.
