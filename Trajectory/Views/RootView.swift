@@ -67,7 +67,7 @@ struct WelcomeView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Ration works out how much you can eat today from your steps, workouts and plans.")
+                    Text("Trajectory works out how much you can eat today from your steps, workouts and plans.")
                 }
                 EnergySection()
                 Section("Current weight") {

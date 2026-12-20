@@ -5,7 +5,7 @@ import Security
 enum KeyVault {
     private static let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "com.shors88.Ration.claude",
+        kSecAttrService as String: "com.shors88.Trajectory.claude",
         kSecAttrAccount as String: "api-key",
     ]
 

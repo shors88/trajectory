@@ -96,7 +96,7 @@ struct ClaudeClient {
 
     func chat(_ turns: [ChatTurn], context: String) async throws -> String {
         try await send(system: """
-            You are the assistant inside Ration, one person's private health tracker. Answer from their real \
+            You are the assistant inside Trajectory, one person's private health tracker. Answer from their real \
             numbers below. Lead with the answer, keep it to a few short sentences, and use plain text without \
             markdown. When they ask if they can eat something, estimate it and say what it leaves for the rest of \
             the day. Suggest sustainable choices: don't encourage skipping meals, crash dieting, or exercising to \

@@ -9,5 +9,5 @@ build/
 # Secrets and personal data (never commit)
 .env
 *.key
-ration-backup*.json
+trajectory-backup*.json
 *.csv

@@ -1,8 +1,10 @@
-# Ration
+# Trajectory
 
-An iPhone app that answers one question: **how much can I still eat today?**
+An iPhone app for getting a little better every day: eating, lifting, weight and sleep in one place.
 
-It starts from your maintenance calories, then adjusts for your real steps, your workouts and your plans, so a dinner out doesn't turn into guesswork. It also tracks strength, weight and sleep over time.
+Each day it answers **how much can I still eat?** from your maintenance calories, real steps, workouts and plans, so a dinner out doesn't turn into guesswork. Over time it shows where your strength, weight and sleep are heading.
+
+The icon is the "1% better" graph: 1.01^365 is about 37.8, and 0.99^365 is about 0.03.
 
 ![Today, trends, workout log and strength progress](docs/screens.png)
 
@@ -35,7 +37,7 @@ These are estimates. If your weight trend drifts from your goal over a few weeks
 
 ## Run it
 
-1. Open `Ration.xcodeproj` in Xcode 26 and choose your team under Signing & Capabilities. A free Apple Account works.
+1. Open `Trajectory.xcodeproj` in Xcode 26 and choose your team under Signing & Capabilities. A free Apple Account works.
 2. Pick your iPhone and press Run.
 3. With a free account the app stops opening after 7 days. Press Run again to renew it. Your data stays.
 
@@ -62,7 +64,7 @@ This covers the calorie maths, rationing, strength, weight and sleep trends, and
 
 | Path | What it is |
 | --- | --- |
-| `Ration/Core/` | The maths and data types, with no UI |
-| `Ration/Services/` | Saving, Apple Health, notifications, Keychain, Claude |
-| `Ration/Views/` | SwiftUI screens |
+| `Trajectory/Core/` | The maths and data types, with no UI |
+| `Trajectory/Services/` | Saving, Apple Health, notifications, Keychain, Claude |
+| `Trajectory/Views/` | SwiftUI screens |
 | `Tests/` | Unit tests for `Core` |

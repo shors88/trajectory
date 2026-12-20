@@ -15,7 +15,7 @@ final class Store {
         guard let raw = try? Data(contentsOf: url) else {
             data = AppData()
             if FileManager.default.fileExists(atPath: url.path) {
-                problem = "Your saved data couldn't be opened. Close Ration and try again before logging anything."
+                problem = "Your saved data couldn't be opened. Close Trajectory and try again before logging anything."
             }
             return
         }
@@ -26,11 +26,11 @@ final class Store {
             data = AppData()
             let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
             try? FileManager.default.moveItem(at: url, to: aside)
-            problem = "Your saved data couldn't be read, so Ration started fresh. The old file was kept as \(aside.lastPathComponent)."
+            problem = "Your saved data couldn't be read, so Trajectory started fresh. The old file was kept as \(aside.lastPathComponent)."
         }
     }
 
-    nonisolated static var defaultURL: URL { URL.documentsDirectory.appending(path: "ration.json") }
+    nonisolated static var defaultURL: URL { URL.documentsDirectory.appending(path: "trajectory.json") }
 
     static let decoder: JSONDecoder = {
         let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d
@@ -50,7 +50,7 @@ final class Store {
     // MARK: Backup
 
     func backupFile() throws -> URL {
-        let name = "ration-backup-\(Date().formatted(.iso8601.year().month().day())).json"
+        let name = "trajectory-backup-\(Date().formatted(.iso8601.year().month().day())).json"
         let file = URL.temporaryDirectory.appending(path: name)
         try Store.encoder.encode(data).write(to: file, options: .atomic)
         return file

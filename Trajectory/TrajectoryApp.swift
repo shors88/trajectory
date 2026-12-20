@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct RationApp: App {
+struct TrajectoryApp: App {
     @State private var store: Store
     @State private var health: HealthService
     @State private var reminders = Reminders()

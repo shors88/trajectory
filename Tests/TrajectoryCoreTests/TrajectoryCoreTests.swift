@@ -1,7 +1,7 @@
 import XCTest
-@testable import RationCore
+@testable import TrajectoryCore
 
-final class RationCoreTests: XCTestCase {
+final class TrajectoryCoreTests: XCTestCase {
     let day = Date(timeIntervalSince1970: 1_766_000_000)
     let profile = Profile()
 

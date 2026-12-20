@@ -49,7 +49,7 @@ struct WorkoutEditor: View {
                             get: { session.cardio?.phoneCountedSteps ?? true }, set: { session.cardio?.phoneCountedSteps = $0 }))
                     }
                 } header: { Text("Run") } footer: {
-                    if ran { Text("If your phone or watch counted the steps, Ration leaves them out of your walking total so the run isn't counted twice.") }
+                    if ran { Text("If your phone or watch counted the steps, Trajectory leaves them out of your walking total so the run isn't counted twice.") }
                 }
             }
             .scrollDismissesKeyboard(.interactively)

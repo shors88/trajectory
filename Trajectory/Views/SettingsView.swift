@@ -24,7 +24,7 @@ struct SettingsView: View {
                     if store.data.profile.reminderOn {
                         DatePicker("Time", selection: reminderTime, displayedComponents: .hourAndMinute)
                     }
-                    if reminders.blocked { Text("Notifications are off for Ration. Turn them on in the iPhone's Settings app.").foregroundStyle(.orange) }
+                    if reminders.blocked { Text("Notifications are off for Trajectory. Turn them on in the iPhone's Settings app.").foregroundStyle(.orange) }
                     Stepper("Sleep target: \(store.data.profile.sleepTarget.formatted()) h", value: $store.data.profile.sleepTarget, in: 5...11, step: 0.5)
                 }
                 Section {
@@ -46,7 +46,7 @@ struct SettingsView: View {
                     Button("Check Apple Health access") { Task { await health.connect(); await health.refresh(Date()); await health.refreshWeights() } }
                     if let problem = health.problem { Text(problem).foregroundStyle(.red) }
                 } header: { Text("Apple Health") } footer: {
-                    Text("If steps stay at 0, open the Health app, tap your picture, then Apps, then Ration, and turn everything on.")
+                    Text("If steps stay at 0, open the Health app, tap your picture, then Apps, then Trajectory, and turn everything on.")
                 }
                 Section {
                     if let backup { ShareLink("Share backup file", item: backup) } else {
@@ -65,7 +65,7 @@ struct SettingsView: View {
             .onChange(of: store.data.profile.reminderMinute) { reschedule() }
             .onChange(of: store.data) { backup = nil }
             .fileImporter(isPresented: $restoring, allowedContentTypes: [.json]) { result in
-                do { pending = try Store.readBackup(result.get()) } catch { message = "That file isn't a Ration backup." }
+                do { pending = try Store.readBackup(result.get()) } catch { message = "That file isn't a Trajectory backup." }
             }
             .alert("Replace everything with this backup?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { data in
                 Button("Replace", role: .destructive) { store.data = data }
@@ -73,7 +73,7 @@ struct SettingsView: View {
             } message: { data in
                 Text("It has \(data.foods.count) foods, \(data.workouts.count) workouts, \(data.weights.count) weights and \(data.sleep.count) nights. What's in the app now will be erased.")
             }
-            .alert("Ration", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} } message: { Text(message ?? "") }
+            .alert("Trajectory", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} } message: { Text(message ?? "") }
         }
     }
 
