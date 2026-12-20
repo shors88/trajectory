@@ -90,9 +90,18 @@ struct WorkoutSession: Codable, Identifiable, Equatable {
     var cardio: Cardio?
 }
 
+/// A workout you repeat: just the exercise names, in order. Weights come from last time.
+struct WorkoutTemplate: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var exercises: [String]
+}
+
 struct DayPlan: Codable, Equatable {
     var day: Date
     var note: String = ""
+    /// The note tidied into short bullets by Claude, when it has been.
+    var bullets: [String]?
     var steps: Int = 10_000
     var workout: String = ""
     /// A meal out: calories are held back for it.
@@ -109,7 +118,7 @@ struct Profile: Codable, Equatable {
     /// Negative to lose weight, positive to gain.
     var goalAdjustment: Int = 0
     var proteinTarget: Int = 140
-    var sleepTarget: Double = 8
+    var sleepTarget: Double = 7
     var fallbackPounds: Double = 165
     var reminderHour: Int = 7
     var reminderMinute: Int = 0
@@ -118,7 +127,7 @@ struct Profile: Codable, Equatable {
 
 /// Everything the app saves.
 struct AppData: Codable, Equatable {
-    var version = 2
+    var version = 3
     var profile = Profile()
     var foods: [FoodEntry] = []
     var savedMeals: [SavedMeal] = []
@@ -126,6 +135,7 @@ struct AppData: Codable, Equatable {
     var workouts: [WorkoutSession] = []
     var plans: [DayPlan] = []
     var sleep: [SleepEntry] = []
+    var templates: [WorkoutTemplate] = []
 }
 
 // Missing fields fall back to defaults, so data saved by an older build always opens in a newer one.
@@ -137,6 +147,9 @@ extension AppData {
         profile = try c.decodeIfPresent(Profile.self, forKey: .profile) ?? profile
         // Version 2 moved the default check-in from 9am to 7am. A time picked by hand stays.
         if saved < 2, profile.reminderHour == 9, profile.reminderMinute == 0 { profile.reminderHour = 7 }
+        // Version 3 lowered the default sleep target from 8 to 7 hours.
+        if saved < 3, profile.sleepTarget == 8 { profile.sleepTarget = 7 }
+        templates = try c.decodeIfPresent([WorkoutTemplate].self, forKey: .templates) ?? []
         foods = try c.decodeIfPresent([FoodEntry].self, forKey: .foods) ?? []
         savedMeals = try c.decodeIfPresent([SavedMeal].self, forKey: .savedMeals) ?? []
         weights = try c.decodeIfPresent([WeightEntry].self, forKey: .weights) ?? []

@@ -163,7 +163,7 @@ final class TrajectoryCoreTests: XCTestCase {
     func testOldSavedDataStillOpens() throws {
         let data = try JSONDecoder().decode(AppData.self, from: Data(#"{"profile":{"maintenance":2600}}"#.utf8))
         XCTAssertEqual(data.profile.maintenance, 2600)
-        XCTAssertEqual(data.profile.sleepTarget, 8)
+        XCTAssertEqual(data.profile.sleepTarget, 7)
         XCTAssertEqual(data.sleep, [])
     }
 
@@ -172,6 +172,13 @@ final class TrajectoryCoreTests: XCTestCase {
         XCTAssertEqual(try hour(#"{"version":1,"profile":{"reminderHour":9,"reminderMinute":0}}"#), 7)
         XCTAssertEqual(try hour(#"{"version":1,"profile":{"reminderHour":8}}"#), 8)
         XCTAssertEqual(try hour(#"{"version":2,"profile":{"reminderHour":9}}"#), 9)
+    }
+
+    func testOldEightHourSleepTargetMovesToSevenOnce() throws {
+        func target(_ json: String) throws -> Double { try JSONDecoder().decode(AppData.self, from: Data(json.utf8)).profile.sleepTarget }
+        XCTAssertEqual(try target(#"{"version":2,"profile":{"sleepTarget":8}}"#), 7)
+        XCTAssertEqual(try target(#"{"version":2,"profile":{"sleepTarget":9}}"#), 9)
+        XCTAssertEqual(try target(#"{"version":3,"profile":{"sleepTarget":8}}"#), 8)
     }
 
     // MARK: Import

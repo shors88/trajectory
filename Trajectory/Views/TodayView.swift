@@ -32,7 +32,6 @@ struct TodayView: View {
                             }
                         }
                     }
-                    if !summary.rations.isEmpty { rationSection(summary) }
                 }
                 foodSection(summary)
                 BudgetBreakdown(summary: summary)
@@ -62,19 +61,6 @@ struct TodayView: View {
         }
     }
 
-    private func rationSection(_ summary: DaySummary) -> some View {
-        Section(summary.fullDay.total > summary.budget.total
-                ? "How to split the day, at \(summary.fullDay.expectedSteps.formatted()) steps" : "How to split what's left") {
-            ForEach(summary.rations) { line in
-                HStack {
-                    Label(line.title, systemImage: line.isEvent ? "person.2" : "circle.dotted")
-                    Spacer()
-                    Text("\(line.calories) cal").monospacedDigit().foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
     private func foodSection(_ summary: DaySummary) -> some View {
         Section("Eaten") {
             if summary.foods.isEmpty { Text("Nothing logged yet").foregroundStyle(.secondary) }
@@ -99,9 +85,13 @@ struct TodayView: View {
 
     private func planSection(_ plan: DayPlan) -> some View {
         Section("Plan") {
-            if !plan.note.isEmpty { Text(plan.note) }
+            if let bullets = plan.bullets, !bullets.isEmpty {
+                ForEach(bullets, id: \.self) { line in
+                    Label { Text(line) } icon: { Image(systemName: "circle.fill").font(.system(size: 5)).foregroundStyle(.secondary) }
+                }
+            } else if !plan.note.isEmpty { Text(plan.note) }
             if !plan.workout.isEmpty { LabeledContent("Workout", value: plan.workout) }
-            LabeledContent("Steps", value: plan.steps.formatted())
+            LabeledContent("Step goal", value: plan.steps.formatted())
             if daysBack == 0 { Button("Edit check-in") { checkingIn = true } }
         }
     }
@@ -155,25 +145,20 @@ struct BudgetHeader: View {
 }
 
 struct BudgetBreakdown: View {
+    @Environment(Store.self) private var store
     var summary: DaySummary
-    var body: some View {
-        Section {
-            row("Maintenance", summary.budget.maintenance, sign: false)
-            row("Steps", summary.budget.stepAdjustment)
-            row("Workouts", summary.budget.workoutCalories)
-            if summary.budget.goalAdjustment != 0 { row("Goal", summary.budget.goalAdjustment) }
-        } header: { Text("Where your budget comes from") } footer: { Text(footnote) }
-    }
 
-    private var footnote: String {
-        let b = summary.budget
-        var text = summary.hour != nil
-            ? "Counts the \(b.expectedSteps.formatted()) steps you've taken so far, so it goes up as you walk."
-            : "Based on \(b.expectedSteps.formatted()) steps."
-        if b.expectedWalkingSteps < b.expectedSteps {
-            text += " About \((b.expectedSteps - b.expectedWalkingSteps).formatted()) of those count under workouts instead, so they aren't added twice."
+    var body: some View {
+        let b = summary.budget, profile = store.data.profile
+        Section {
+            row("A normal day (\(profile.referenceSteps.formatted()) steps)", b.maintenance, sign: false)
+            row(b.stepAdjustment >= 0 ? "Walking more than that" : "Walking less than that", b.stepAdjustment)
+            if b.workoutCalories != 0 { row("Workouts", b.workoutCalories) }
+            if b.goalAdjustment != 0 { row("Eating less to hit your goal", b.goalAdjustment) }
+            LabeledContent("You can eat") { Text(b.total.formatted()).monospacedDigit().bold() }
+        } header: { Text("How today's number adds up") } footer: {
+            Text("The walking line moves as your steps do. A normal day is what you burn at your usual steps, set in Settings.")
         }
-        return text
     }
 
     private func row(_ title: String, _ value: Int, sign: Bool = true) -> some View {

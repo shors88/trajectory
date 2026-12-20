@@ -28,6 +28,7 @@ struct FoodEstimate: Decodable, Equatable {
 }
 
 struct PlanEstimate: Decodable {
+    var bullets: [String]
     var expected_steps: Int
     var workout: String
     var has_meal_out: Bool
@@ -81,6 +82,8 @@ struct ClaudeClient {
 
     func readPlan(_ text: String, referenceSteps: Int) async throws -> PlanEstimate {
         let schema = Self.object([
+            "bullets": ["type": "array", "items": ["type": "string"],
+                        "description": "The plan as 2 to 6 short bullets in clean plain English"],
             "expected_steps": ["type": "integer"],
             "workout": ["type": "string", "description": "Planned workout in a few words, empty if none"],
             "has_meal_out": ["type": "boolean"],
@@ -91,7 +94,9 @@ struct ClaudeClient {
         return try await decode(system: """
             Turn someone's plan for today into numbers for a calorie tracker. Their usual day is \
             \(referenceSteps) steps; use that unless the plan suggests otherwise. Include steps from a run only if \
-            they say they will do it. A run or workout that is a maybe adds no steps. A meal out means a restaurant, party or meal with other people.
+            they say they will do it. A run or workout that is a maybe adds no steps. Also rewrite the plan as bullets: fix typos and slang, keep every time, number and food, \
+            keep their meaning, no filler, no advice, no markdown symbols, each bullet under 15 words. \
+            A meal out means a restaurant, party or meal with other people.
             """, text: text, schema: schema)
     }
 

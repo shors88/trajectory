@@ -12,10 +12,12 @@ struct TrainView: View {
             List {
                 let names = Strength.names(in: sessions)
                 if !names.isEmpty {
-                    Section("Strength") {
+                    Section {
                         ForEach(names, id: \.self) { name in
                             NavigationLink { ExerciseView(name: name) } label: { ExerciseRow(name: name) }
                         }
+                    } header: { Text("Strength") } footer: {
+                        Text("Each exercise's best set becomes an estimated one-rep max, so 6 reps at 40 and 8 reps at 36 are compared fairly.")
                     }
                 }
                 Section("Workouts") {
@@ -32,29 +34,11 @@ struct TrainView: View {
             .navigationTitle("Train")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Empty workout") { editing = WorkoutSession(date: Date(), name: "") }
-                        // Repeating a workout starts from last time's weights.
-                        ForEach(recentNames, id: \.self) { name in
-                            Button("Repeat \(name)") { repeatLast(name) }
-                        }
-                    } label: { Label("Log workout", systemImage: "plus") }
+                    Button { editing = WorkoutSession(date: Date(), name: "") } label: { Label("Log workout", systemImage: "plus") }
                 }
             }
             .sheet(item: $editing) { WorkoutEditor(session: $0) }
         }
-    }
-
-    private var recentNames: [String] {
-        var seen = Set<String>()
-        return Array(sessions.map(\.name).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }.prefix(6))
-    }
-
-    private func repeatLast(_ name: String) {
-        guard let last = sessions.first(where: { $0.name.lowercased() == name.lowercased() }) else { return }
-        // Fresh ids, so editing the copy can't touch the original.
-        let exercises = last.exercises.map { e in Exercise(name: e.name, sets: e.sets.map { LiftSet(pounds: $0.pounds, reps: $0.reps) }) }
-        editing = WorkoutSession(date: Date(), name: last.name, liftMinutes: last.liftMinutes, exercises: exercises, cardio: last.cardio)
     }
 }
 
@@ -91,9 +75,14 @@ private struct ExerciseRow: View {
     var body: some View {
         let history = Strength.history(of: name, in: store.data.workouts)
         let unit = Strength.isBodyweight(name, in: store.data.workouts) ? "reps" : "lb"
-        HStack {
+        HStack(spacing: 12) {
             Text(name)
             Spacer()
+            if history.count > 1 {
+                Chart(history) { LineMark(x: .value("Date", $0.date), y: .value("Strength", $0.value)) }
+                    .chartXAxis(.hidden).chartYAxis(.hidden).chartYScale(domain: .automatic(includesZero: false))
+                    .frame(width: 70, height: 30)
+            }
             if let last = history.last {
                 VStack(alignment: .trailing) {
                     Text("\(Int(last.value.rounded())) \(unit)").monospacedDigit()

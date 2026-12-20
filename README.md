@@ -20,7 +20,7 @@ The icon is the "1% better" graph: 1.01^365 is about 37.8, and 0.99^365 is about
 - **Weight trend** with an importer for a handwritten log in almost any date format.
 - **Sleep trend** with hours against a target and how steady your bedtime is.
 - **Ask**, a chat that knows today's numbers.
-- **Photo food logging**, a **lift coach** that suggests the next set, a daily **1% score**, and a **home screen widget** with calories left and steps to go.
+- **Workout templates**, plan notes tidied into bullets by Claude, **photo food logging**, a **lift coach** that suggests the next set, a daily **1% score**, and a **home screen widget** with calories left and steps to go.
 
 ## How the budget works
 

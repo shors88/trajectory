@@ -23,7 +23,7 @@ struct TrendsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 14) {
                     ScoreCard(now: now)
                     weightCard
                     sleepCard
@@ -37,6 +37,7 @@ struct TrendsView: View {
                     .background(.bar)
             }
             .navigationTitle("Trends")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

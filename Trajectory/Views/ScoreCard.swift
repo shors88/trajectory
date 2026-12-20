@@ -46,22 +46,40 @@ struct ScoreCard: View {
         for i in growth.indices { days[i].growth = growth[i] }
         let today = days.last?.score
         return Card {
-            Text("1% score").font(.headline)
             if let today {
-                Text("\(today.total) / 100").font(.system(.largeTitle, design: .rounded, weight: .bold))
-                Text("Today so far: sleep \(today.sleep), food \(today.food), steps \(today.steps), training \(today.training) (25 each)")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("1% score today").font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(today.total)").font(.system(size: 44, weight: .bold, design: .rounded)) + Text(" / 100").font(.title3).foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    if let last = growth.last {
+                        VStack(alignment: .trailing, spacing: 0) {
+                            Text("\(last.formatted(.number.precision(.fractionLength(2))))×")
+                                .font(.system(.title, design: .rounded, weight: .bold)).foregroundStyle(Color.accentColor)
+                            Text("since you started").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                VStack(spacing: 8) {
+                    part("Sleep", today.sleep)
+                    part("Food", today.food)
+                    part("Steps", today.steps)
+                    part("Training", today.training)
+                }
                 if growth.count >= 2 {
                     Chart(days.dropLast()) { day in
+                        AreaMark(x: .value("Day", day.date, unit: .day), yStart: .value("Base", 1), yEnd: .value("Growth", day.growth))
+                            .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom))
                         LineMark(x: .value("Day", day.date, unit: .day), y: .value("Growth", day.growth))
+                            .foregroundStyle(Color.accentColor).lineStyle(.init(lineWidth: 2.5))
                     }
-                    .chartYScale(domain: .automatic(includesZero: false)).frame(height: 130)
-                }
-                if let last = growth.last {
-                    Text("\(last.formatted(.number.precision(.fractionLength(2))))× where you started. A perfect day adds 1%.")
+                    .chartYScale(domain: .automatic(includesZero: false)).frame(height: 110)
+                    Text("A perfect day grows the curve 1%. Rest days count once you've trained three times in a week.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } else {
+                Text("1% score").font(.headline)
                 Text("Log food, sleep or a workout to start your curve.").foregroundStyle(.secondary)
             }
         }
@@ -71,6 +89,14 @@ struct ScoreCard: View {
             for offset in -6..<dates.count {
                 if let day = Calendar.current.date(byAdding: .day, value: offset, to: first) { await health.refresh(day) }
             }
+        }
+    }
+
+    private func part(_ title: String, _ points: Int) -> some View {
+        HStack {
+            Text(title).font(.subheadline).frame(width: 70, alignment: .leading)
+            ProgressView(value: Double(points), total: 25).tint(.accentColor)
+            Text("\(points)").font(.subheadline).monospacedDigit().foregroundStyle(.secondary).frame(width: 24, alignment: .trailing)
         }
     }
 }

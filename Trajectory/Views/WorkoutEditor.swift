@@ -7,6 +7,7 @@ struct WorkoutEditor: View {
     @State private var newExercise = ""
     @State private var ran: Bool
     @State private var confirmDiscard = false
+    @State private var saveTemplate = false
     private let original: WorkoutSession
 
     static let common = ["Bench Press", "Incline Dumbbell Press", "Overhead Press", "Lateral Raise", "Tricep Pushdown", "Squat",
@@ -21,6 +22,7 @@ struct WorkoutEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                if isNew && session.exercises.isEmpty && !starters.isEmpty { startSection }
                 Section {
                     TextField("Name, such as Push day", text: $session.name)
                     DatePicker("Started", selection: $session.date, in: ...Date())
@@ -38,6 +40,11 @@ struct WorkoutEditor: View {
                     }
                     if !typed.isEmpty && !suggestions.contains(where: { Strength.key($0) == Strength.key(typed) }) {
                         Button { add(typed) } label: { Label("Add \"\(typed)\"", systemImage: "plus.circle") }
+                    }
+                }
+                if !session.name.trimmingCharacters(in: .whitespaces).isEmpty, !session.exercises.isEmpty {
+                    Section { Toggle("Save as a template", isOn: $saveTemplate) } footer: {
+                        Text("Next time, start from \"\(session.name)\" and your weights come from last time.")
                     }
                 }
                 Section {
@@ -70,6 +77,51 @@ struct WorkoutEditor: View {
         .interactiveDismissDisabled(session != original)
     }
 
+    private var isNew: Bool { !store.data.workouts.contains { $0.id == session.id } }
+
+    private struct Starter: Identifiable {
+        var name: String
+        var exercises: [String]
+        var saved: UUID?
+        var id: String { name.lowercased() }
+    }
+
+    /// Saved templates first, then recent workouts that don't already have one.
+    private var starters: [Starter] {
+        var seen = Set<String>()
+        var list = store.data.templates.map { Starter(name: $0.name, exercises: $0.exercises, saved: $0.id) }
+        list.forEach { seen.insert($0.id) }
+        for past in store.data.workouts.sorted(by: { $0.date > $1.date }) where !past.name.isEmpty && !past.exercises.isEmpty {
+            if seen.insert(past.name.lowercased()).inserted && list.count < 8 {
+                list.append(Starter(name: past.name, exercises: past.exercises.map(\.name)))
+            }
+        }
+        return list
+    }
+
+    private var startSection: some View {
+        Section("Start from") {
+            ForEach(starters) { starter in
+                Button { start(starter) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(starter.name, systemImage: starter.saved == nil ? "clock.arrow.circlepath" : "doc.on.doc")
+                        Text(starter.exercises.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }.tint(.primary)
+                .swipeActions {
+                    if let saved = starter.saved {
+                        Button("Delete", role: .destructive) { store.data.templates.removeAll { $0.id == saved } }
+                    }
+                }
+            }
+        }
+    }
+
+    private func start(_ starter: Starter) {
+        session.name = starter.name
+        for name in starter.exercises { add(name) }
+    }
+
     private var others: [WorkoutSession] { store.data.workouts.filter { $0.id != session.id } }
     private var typed: String { newExercise.trimmingCharacters(in: .whitespaces) }
     private var worthSaving: Bool {
@@ -95,6 +147,11 @@ struct WorkoutEditor: View {
 
     private func save() {
         session.exercises.removeAll { $0.sets.isEmpty }
+        if saveTemplate {
+            let name = session.name.trimmingCharacters(in: .whitespaces)
+            store.data.templates.removeAll { $0.name.lowercased() == name.lowercased() }
+            store.data.templates.append(WorkoutTemplate(name: name, exercises: session.exercises.map(\.name)))
+        }
         store.upsert(session)
         dismiss()
     }

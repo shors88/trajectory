@@ -15,6 +15,8 @@ struct CheckInView: View {
     @State private var working = false
     @State private var problem: String?
     @State private var loaded = false
+    /// The note Claude last read, so saving doesn't ask again for the same words.
+    @State private var readNote: String?
 
     private var night: SleepEntry { Sleep.night(asleepClock: asleep, awakeClock: awake, wakeDay: day) }
 
@@ -41,7 +43,7 @@ struct CheckInView: View {
                 Section {
                     TextField("Push day, then dinner with Sam at 6", text: $plan.note, axis: .vertical).lineLimit(2...5)
                     Button(action: fill) {
-                        if working { ProgressView() } else { Label("Fill in the rest with Claude", systemImage: "sparkles") }
+                        if working { ProgressView() } else { Label("Tidy up and fill in with Claude", systemImage: "sparkles") }
                     }.disabled(working || plan.note.trimmingCharacters(in: .whitespaces).isEmpty)
                     if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
                 } header: { Text("Today's plan") }
@@ -62,7 +64,8 @@ struct CheckInView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled((logSleep && !(1...16).contains(night.hours)) || !(pounds.map { (70...500).contains($0) } ?? true))
+                    Button { Task { await save() } } label: { if working { ProgressView() } else { Text("Save") } }
+                        .disabled(working || (logSleep && !(1...16).contains(night.hours)) || !(pounds.map { (70...500).contains($0) } ?? true))
                 }
             }
             .onAppear(perform: load)
@@ -87,12 +90,19 @@ struct CheckInView: View {
     }
 
     private func fill() {
+        Task { await read() }
+    }
+
+    @discardableResult
+    private func read() async -> Bool {
         working = true
         problem = nil
-        Task {
-            defer { working = false }
+        defer { working = false }
+        do {
             do {
                 let result = try await ClaudeClient().readPlan(plan.note, referenceSteps: store.data.profile.referenceSteps)
+                readNote = plan.note
+                plan.bullets = result.bullets.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                 plan.steps = min(max(result.expected_steps, 0), 40_000)
                 plan.workout = result.workout
                 if result.has_meal_out {
@@ -101,11 +111,21 @@ struct CheckInView: View {
                     eventTime = clock(result.meal_hour)
                 }
                 eventOn = result.has_meal_out
-            } catch { problem = error.localizedDescription }
+            }
+            return true
+        } catch {
+            problem = error.localizedDescription
+            return false
         }
     }
 
-    private func save() {
+    private func save() async {
+        // A new or changed note gets tidied first, if there's a key. If that fails, the note is saved as written.
+        let note = plan.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !note.isEmpty, note != readNote, note != store.plan(on: day)?.note, KeyVault.read() != nil {
+            if !(await read()) { plan.bullets = nil }
+        } else if note.isEmpty { plan.bullets = nil }
+
         if logSleep { store.setSleep(night) }
         if let pounds { store.addWeights([WeightEntry(date: Date(), pounds: pounds)]) }
         let c = Calendar.current.dateComponents([.hour, .minute], from: eventTime)
