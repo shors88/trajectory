@@ -1,0 +1,201 @@
+import XCTest
+@testable import RationCore
+
+final class RationCoreTests: XCTestCase {
+    let day = Date(timeIntervalSince1970: 1_766_000_000)
+    let profile = Profile()
+
+    func budget(steps: Int, logged: [WorkoutSession] = [], health: [HealthWorkout] = [],
+                planned: Int = 10_000, hour: Double? = nil) -> Budget {
+        EnergyModel.budget(profile: profile, pounds: 165, activity: DayActivity(steps: steps, workouts: health),
+                           logged: logged, plannedSteps: planned, hour: hour)
+    }
+
+    // MARK: Calories
+
+    func testReferenceDayIsExactlyMaintenance() {
+        XCTAssertEqual(budget(steps: 10_000).total, 2500)
+    }
+
+    func testFewerStepsLowerTheBudget() {
+        XCTAssertEqual(budget(steps: 7_000).stepAdjustment, -84)
+        XCTAssertGreaterThan(budget(steps: 13_000).total, 2500)
+    }
+
+    func testRunStepsAreNotCountedTwice() {
+        let run = WorkoutSession(date: day, name: "Run", cardio: Cardio(miles: 3))
+        let b = budget(steps: 10_000, logged: [run])
+        XCTAssertEqual(b.expectedWalkingSteps, 5_200)
+        XCTAssertEqual(b.workoutCalories, 361)
+        XCTAssertLessThan(b.total, 2500 + 361)
+    }
+
+    func testTreadmillRunWithoutPhoneKeepsSteps() {
+        let run = WorkoutSession(date: day, name: "Run", cardio: Cardio(miles: 3, phoneCountedSteps: false))
+        XCTAssertEqual(budget(steps: 10_000, logged: [run]).expectedWalkingSteps, 10_000)
+    }
+
+    func testSameWorkoutInHealthAndAppCountsOnce() {
+        let lift = WorkoutSession(date: day, name: "Push", liftMinutes: 60)
+        let watch = HealthWorkout(kind: .strength, start: day.addingTimeInterval(-3600), activeCalories: 250, steps: 300)
+        XCTAssertEqual(budget(steps: 10_000, logged: [lift], health: [watch]).workoutCalories, 250)
+    }
+
+    func testDifferentWorkoutsBothCount() {
+        let lift = WorkoutSession(date: day, name: "Push", liftMinutes: 60)
+        let run = HealthWorkout(kind: .cardio, start: day, activeCalories: 300, steps: 4_000)
+        XCTAssertEqual(budget(steps: 10_000, logged: [lift], health: [run]).workoutCalories, 487)
+    }
+
+    func testHealthWorkoutWithoutCaloriesUsesOurEstimate() {
+        let lift = WorkoutSession(date: day, name: "Push", liftMinutes: 60)
+        let watch = HealthWorkout(kind: .strength, start: day, activeCalories: 0, steps: 0)
+        XCTAssertEqual(budget(steps: 10_000, logged: [lift], health: [watch]).workoutCalories, 187)
+    }
+
+    func testExpectedStepsFadeToRealityOverTheDay() {
+        XCTAssertEqual(EnergyModel.expectedSteps(actual: 0, planned: 10_000, hour: 8), 10_000)
+        XCTAssertEqual(EnergyModel.expectedSteps(actual: 2_000, planned: 10_000, hour: 23), 2_000)
+        XCTAssertEqual(EnergyModel.expectedSteps(actual: 14_000, planned: 10_000, hour: 12), 14_000)
+        XCTAssertLessThan(EnergyModel.expectedSteps(actual: 2_000, planned: 10_000, hour: 20), 5_000)
+    }
+
+    // MARK: Rationing
+
+    func testEventCaloriesAreHeldBack() {
+        let plan = DayPlan(day: day, eventName: "Dinner with friends", eventHour: 18, eventCalories: 1200)
+        let lines = Rationer.ration(remaining: 2500, eaten: [], plan: plan, hour: 8)
+        XCTAssertEqual(lines.first { $0.isEvent }?.calories, 1200)
+        XCTAssertFalse(lines.contains { $0.title == "Dinner" })
+        XCTAssertLessThanOrEqual(lines.reduce(0) { $0 + $1.calories }, 2500)
+        XCTAssertGreaterThan(lines.reduce(0) { $0 + $1.calories }, 2460)
+    }
+
+    func testEatenAndPastMealsAreLeftOut() {
+        let lines = Rationer.ration(remaining: 1500, eaten: [.lunch], plan: nil, hour: 14)
+        XCTAssertEqual(lines.map(\.title), ["Snack", "Dinner"])
+    }
+
+    func testNothingNegativeWhenOverBudget() {
+        XCTAssertTrue(Rationer.ration(remaining: -300, eaten: [], plan: nil, hour: 8).allSatisfy { $0.calories == 0 })
+        XCTAssertTrue(Rationer.ration(remaining: 500, eaten: [], plan: nil, hour: 23.5).isEmpty)
+    }
+
+    // MARK: Strength
+
+    func session(_ offset: Double, _ name: String, _ sets: [(Double, Int)]) -> WorkoutSession {
+        WorkoutSession(date: day.addingTimeInterval(offset * 86_400), name: "Push",
+                       exercises: [Exercise(name: name, sets: sets.map { LiftSet(pounds: $0.0, reps: $0.1) })])
+    }
+
+    func testOneRepMax() {
+        XCTAssertEqual(Strength.oneRepMax(LiftSet(pounds: 185, reps: 1)), 185)
+        XCTAssertEqual(Strength.oneRepMax(LiftSet(pounds: 150, reps: 10)), 200, accuracy: 0.01)
+    }
+
+    func testRecordsIgnoreCaseAndFirstAttempts() {
+        let first = session(0, "Bench Press", [(135, 8)])
+        let second = session(7, "bench press ", [(145, 8)])
+        let third = session(14, "Bench Press", [(135, 5)])
+        let all = [first, second, third]
+        XCTAssertEqual(Strength.records(in: first, history: all), [])
+        XCTAssertEqual(Strength.records(in: second, history: all).count, 1)
+        XCTAssertEqual(Strength.records(in: third, history: all), [])
+        XCTAssertEqual(Strength.names(in: all).count, 1)
+        XCTAssertEqual(Strength.history(of: "BENCH PRESS", in: all).count, 3)
+    }
+
+    func testBodyweightExercisesTrackReps() {
+        let all = [session(0, "Pull Up", [(0, 8)]), session(7, "Pull Up", [(0, 11), (0, 9)])]
+        XCTAssertEqual(Strength.history(of: "Pull Up", in: all).map(\.value), [8, 11])
+        XCTAssertEqual(Strength.records(in: all[1], history: all), ["Pull Up"])
+    }
+
+    // MARK: Weight
+
+    func testWeeklyChange() {
+        let entries = (0..<15).map { WeightEntry(date: day.addingTimeInterval(Double($0) * 86_400), pounds: 170 - Double($0) / 7) }
+        let now = entries.last!.date
+        XCTAssertEqual(WeightTrend.weeklyChange(entries, now: now)!, -1, accuracy: 0.001)
+        XCTAssertNil(WeightTrend.weeklyChange(Array(entries.prefix(3)), now: now))
+    }
+
+    func testSmoothingDampsASpikeAndForgetsOldData() {
+        let spike = [0.0, 1, 2].map { WeightEntry(date: day.addingTimeInterval($0 * 86_400), pounds: $0 == 2 ? 175 : 170) }
+        XCTAssertLessThan(WeightTrend.smoothed(spike).last!.pounds, 171)
+        let gap = [0.0, 200].map { WeightEntry(date: day.addingTimeInterval($0 * 86_400), pounds: $0 == 0 ? 150 : 170) }
+        XCTAssertEqual(WeightTrend.smoothed(gap).last!.pounds, 170, accuracy: 0.1)
+    }
+
+    func testMergeKeepsHandEnteredWeight() {
+        let mine = WeightEntry(date: day, pounds: 165), health = WeightEntry(date: day.addingTimeInterval(60), pounds: 166)
+        XCTAssertEqual(WeightTrend.merge([mine], [health]).map(\.pounds), [165])
+    }
+
+    // MARK: Sleep
+
+    func clock(_ h: Int, _ m: Int = 0) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: h, minute: m))!
+    }
+
+    func testNightsEitherSideOfMidnight() {
+        XCTAssertEqual(Sleep.night(asleepClock: clock(23, 30), awakeClock: clock(7), wakeDay: clock(12)).hours, 7.5)
+        XCTAssertEqual(Sleep.night(asleepClock: clock(3), awakeClock: clock(10, 30), wakeDay: clock(12)).hours, 7.5)
+    }
+
+    func testBedtimeAverageCrossesMidnight() {
+        let nights = [(23, 30), (0, 30), (0, 0)].map {
+            Sleep.night(asleepClock: clock($0.0, $0.1), awakeClock: clock(8), wakeDay: clock(12))
+        }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Sleep.averageBedtime(nights)!)
+        XCTAssertEqual([c.hour, c.minute], [0, 0])
+        XCTAssertEqual(Sleep.bedtimeSpread(nights), 20)
+    }
+
+    // MARK: Saved data
+
+    func testOldSavedDataStillOpens() throws {
+        let data = try JSONDecoder().decode(AppData.self, from: Data(#"{"profile":{"maintenance":2600}}"#.utf8))
+        XCTAssertEqual(data.profile.maintenance, 2600)
+        XCTAssertEqual(data.profile.sleepTarget, 8)
+        XCTAssertEqual(data.sleep, [])
+    }
+
+    // MARK: Import
+
+    func testImportReadsManyFormats() {
+        let text = """
+        My weights
+        2024-12-01, 165.2
+        12/3/24 - 164.8 lbs
+        12-05-2024 164
+        Dec 7, 2024: 163.5
+        December 9th 2024 163 lb
+        11 Dec 2024 162.5
+        12/13/2024 8:30 AM 162
+        2025
+        1/4 161.5
+        Jan 6 161
+        """
+        let result = WeightImport.parse(text, now: Date(timeIntervalSince1970: 1_798_000_000))
+        XCTAssertEqual(result.skipped, [])
+        XCTAssertEqual(result.entries.map(\.pounds), [165.2, 164.8, 164, 163.5, 163, 162.5, 162, 161.5, 161])
+        let parts = result.entries.map { Calendar.current.dateComponents([.year, .month, .day], from: $0.date) }
+        XCTAssertEqual(parts.map { $0.day }, [1, 3, 5, 7, 9, 11, 13, 4, 6])
+        XCTAssertEqual(parts.map { $0.year }, Array(repeating: 2024, count: 7) + [2025, 2025])
+    }
+
+    func testImportReportsWhatItCannotRead() {
+        let result = WeightImport.parse("1/4 161.5\n2/30/2025 160\n3/1/2025 skipped\n3/2/2025 1600",
+                                        now: Date(timeIntervalSince1970: 1_798_000_000))
+        XCTAssertEqual(result.entries, [])
+        XCTAssertEqual(result.skipped.count, 4)
+    }
+
+    func testImportKilograms() {
+        let result = WeightImport.parse("2025-01-01 75\n2025-01-02 165 lbs", kilograms: true,
+                                        now: Date(timeIntervalSince1970: 1_798_000_000))
+        XCTAssertEqual(result.entries[0].pounds, 165.3, accuracy: 0.1)
+        XCTAssertEqual(result.entries[1].pounds, 165)
+    }
+}
