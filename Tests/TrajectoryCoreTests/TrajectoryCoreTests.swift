@@ -167,6 +167,13 @@ final class TrajectoryCoreTests: XCTestCase {
         XCTAssertEqual(data.sleep, [])
     }
 
+    func testOldDefaultReminderMovesToSevenOnce() throws {
+        func hour(_ json: String) throws -> Int { try JSONDecoder().decode(AppData.self, from: Data(json.utf8)).profile.reminderHour }
+        XCTAssertEqual(try hour(#"{"version":1,"profile":{"reminderHour":9,"reminderMinute":0}}"#), 7)
+        XCTAssertEqual(try hour(#"{"version":1,"profile":{"reminderHour":8}}"#), 8)
+        XCTAssertEqual(try hour(#"{"version":2,"profile":{"reminderHour":9}}"#), 9)
+    }
+
     // MARK: Import
 
     func testImportReadsManyFormats() {

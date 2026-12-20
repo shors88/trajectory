@@ -111,14 +111,14 @@ struct Profile: Codable, Equatable {
     var proteinTarget: Int = 140
     var sleepTarget: Double = 8
     var fallbackPounds: Double = 165
-    var reminderHour: Int = 9
+    var reminderHour: Int = 7
     var reminderMinute: Int = 0
     var reminderOn = true
 }
 
 /// Everything the app saves.
 struct AppData: Codable, Equatable {
-    var version = 1
+    var version = 2
     var profile = Profile()
     var foods: [FoodEntry] = []
     var savedMeals: [SavedMeal] = []
@@ -133,8 +133,10 @@ extension AppData {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
-        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? version
+        let saved = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
         profile = try c.decodeIfPresent(Profile.self, forKey: .profile) ?? profile
+        // Version 2 moved the default check-in from 9am to 7am. A time picked by hand stays.
+        if saved < 2, profile.reminderHour == 9, profile.reminderMinute == 0 { profile.reminderHour = 7 }
         foods = try c.decodeIfPresent([FoodEntry].self, forKey: .foods) ?? []
         savedMeals = try c.decodeIfPresent([SavedMeal].self, forKey: .savedMeals) ?? []
         weights = try c.decodeIfPresent([WeightEntry].self, forKey: .weights) ?? []
