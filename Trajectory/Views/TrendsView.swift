@@ -24,13 +24,18 @@ struct TrendsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Picker("Range", selection: $range) { ForEach(Range.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
                     ScoreCard(now: now)
                     weightCard
                     sleepCard
                 }.padding()
             }
             .background(Color(.systemGroupedBackground))
+            // Pinned, so the weight and sleep ranges stay in reach however far you scroll.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Picker("Range", selection: $range) { ForEach(Range.allCases) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented).padding(.horizontal).padding(.vertical, 8)
+                    .background(.bar)
+            }
             .navigationTitle("Trends")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
