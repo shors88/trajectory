@@ -64,7 +64,7 @@ enum ClaudeError: LocalizedError {
 struct ClaudeClient {
     var model = ClaudeModel.current
 
-    func estimateFood(_ text: String) async throws -> FoodEstimate {
+    func estimateFood(_ text: String, photo: Data? = nil) async throws -> FoodEstimate {
         let item = Self.object(["name": ["type": "string"], "calories": ["type": "integer"], "protein_g": ["type": "integer"]])
         let schema = Self.object([
             "name": ["type": "string", "description": "Short name for the whole meal, under 40 characters"],
@@ -74,8 +74,9 @@ struct ClaudeClient {
         return try await decode(system: """
             Estimate calories and protein for food someone ate. Split it into items. Use published numbers for \
             named restaurants and brands when you know them, and typical real-world portions otherwise, including \
-            cooking oil and sauces. Give your best single estimate, neither padded nor lowballed.
-            """, text: text, schema: schema)
+            cooking oil and sauces. Give your best single estimate, neither padded nor lowballed. With a photo, \
+            judge portions from what's visible, and use any note to settle what the photo can't show.
+            """, text: text, photo: photo, schema: schema)
     }
 
     func readPlan(_ text: String, referenceSteps: Int) async throws -> PlanEstimate {
@@ -89,8 +90,8 @@ struct ClaudeClient {
         ])
         return try await decode(system: """
             Turn someone's plan for today into numbers for a calorie tracker. Their usual day is \
-            \(referenceSteps) steps; use that unless the plan suggests otherwise. Include steps from any planned \
-            run. A meal out means a restaurant, party or meal with other people.
+            \(referenceSteps) steps; use that unless the plan suggests otherwise. Include steps from a run only if \
+            they say they will do it. A run or workout that is a maybe adds no steps. A meal out means a restaurant, party or meal with other people.
             """, text: text, schema: schema)
     }
 
@@ -113,8 +114,14 @@ struct ClaudeClient {
         ["type": "object", "properties": properties, "required": properties.keys.sorted(), "additionalProperties": false]
     }
 
-    private func decode<T: Decodable>(system: String, text: String, schema: [String: Any]) async throws -> T {
-        let reply = try await send(system: system, messages: [["role": "user", "content": text]], schema: schema)
+    private func decode<T: Decodable>(system: String, text: String, photo: Data? = nil, schema: [String: Any]) async throws -> T {
+        var content: Any = text
+        if let photo {
+            let image: [String: Any] = ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg",
+                                                                   "data": photo.base64EncodedString()]]
+            content = [image, ["type": "text", "text": text.isEmpty ? "Estimate what's in this photo." : text]]
+        }
+        let reply = try await send(system: system, messages: [["role": "user", "content": content]], schema: schema)
         do { return try JSONDecoder().decode(T.self, from: Data(reply.utf8)) } catch { throw ClaudeError.unreadable }
     }
 

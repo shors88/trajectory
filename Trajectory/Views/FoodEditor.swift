@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// Add or change one food. Claude fills in the numbers, and everything can be edited before saving.
@@ -14,6 +15,9 @@ struct FoodEditor: View {
     @State private var slot: MealSlot
     @State private var estimate: FoodEstimate?
     @State private var working = false
+    @State private var photo: Data?
+    @State private var picked: PhotosPickerItem?
+    @State private var takingPhoto = false
     @State private var problem: String?
     @State private var keepAsMeal = false
     /// Just after midnight, food usually still belongs to the day that's ending.
@@ -39,11 +43,19 @@ struct FoodEditor: View {
                 if existing == nil {
                     Section {
                         TextField("Chipotle bowl, no rice, double chicken", text: $text, axis: .vertical).lineLimit(2...5)
+                        if let photo, let image = UIImage(data: photo) {
+                            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 200)
+                            Button("Remove photo", role: .destructive) { self.photo = nil; picked = nil }
+                        }
+                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                            Button { takingPhoto = true } label: { Label("Take a photo", systemImage: "camera") }
+                        }
+                        PhotosPicker(selection: $picked, matching: .images) { Label("Choose a photo", systemImage: "photo") }
                         Button(action: runEstimate) {
                             if working { ProgressView() } else { Label("Estimate with Claude", systemImage: "sparkles") }
-                        }.disabled(working || text.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }.disabled(working || (photo == nil && text.trimmingCharacters(in: .whitespaces).isEmpty))
                         if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
-                    } header: { Text("Describe it") }
+                    } header: { Text("Describe it or snap it") }
                 }
                 if let estimate {
                     Section {
@@ -78,6 +90,14 @@ struct FoodEditor: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .fullScreenCover(isPresented: $takingPhoto) { Camera { photo = Self.shrink($0) }.ignoresSafeArea() }
+            .onChange(of: picked) {
+                Task {
+                    if let data = try? await picked?.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        photo = Self.shrink(image)
+                    }
+                }
+            }
             .navigationTitle(existing == nil ? "Log food" : "Edit food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -97,12 +117,23 @@ struct FoodEditor: View {
         Task {
             defer { working = false }
             do {
-                let result = try await ClaudeClient().estimateFood(text)
+                let result = try await ClaudeClient().estimateFood(text, photo: photo)
                 estimate = result
                 name = result.name
                 calories = result.calories
                 protein = result.protein
             } catch { problem = error.localizedDescription }
+        }
+    }
+
+    /// Smaller photos upload faster and cost less, with no loss that matters here.
+    private static func shrink(_ image: UIImage) -> Data? {
+        let scale = min(1, 1568 / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
         }
     }
 
@@ -124,5 +155,30 @@ struct FoodEditor: View {
         }
         let c = Calendar.current.dateComponents([.hour, .minute, .second], from: Date())
         return Calendar.current.date(bySettingHour: c.hour ?? 12, minute: c.minute ?? 0, second: c.second ?? 0, of: day) ?? day
+    }
+}
+
+private struct Camera: UIViewControllerRepresentable {
+    var taken: (UIImage) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: Camera
+        init(_ parent: Camera) { self.parent = parent }
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            if let image = info[.originalImage] as? UIImage { parent.taken(image) }
+            parent.dismiss()
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
     }
 }

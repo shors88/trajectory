@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 enum AppTab: String { case today, train, trends, chat }
 
@@ -16,6 +17,10 @@ struct RootView: View {
         UserDefaults.standard.string(forKey: "tab").flatMap(AppTab.init) ?? .today
     }
 
+    private var snapshot: DaySnapshot {
+        DaySummary(day: now, now: now, store: store, health: health).snapshot(profile: store.data.profile)
+    }
+
     var body: some View {
         @Bindable var reminders = reminders
         @Bindable var store = store
@@ -24,6 +29,11 @@ struct RootView: View {
             TrainView().tabItem { Label("Train", systemImage: "dumbbell") }.tag(AppTab.train)
             TrendsView(now: now).tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }.tag(AppTab.trends)
             ChatView(now: now).tabItem { Label("Ask", systemImage: "bubble.left.and.text.bubble.right") }.tag(AppTab.chat)
+        }
+        .onChange(of: snapshot, initial: true) { _, latest in
+            guard !Self.isDemo else { return }
+            latest.save()
+            WidgetCenter.shared.reloadAllTimelines()
         }
         .sheet(isPresented: $reminders.openCheckIn) { CheckInView(day: Date()) }
         .fullScreenCover(isPresented: Binding(get: { !welcomed && !Self.isDemo }, set: { welcomed = !$0 })) {

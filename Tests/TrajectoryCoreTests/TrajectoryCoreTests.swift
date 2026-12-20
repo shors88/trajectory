@@ -211,4 +211,41 @@ final class TrajectoryCoreTests: XCTestCase {
         XCTAssertEqual(result.entries[0].pounds, 165.3, accuracy: 0.1)
         XCTAssertEqual(result.entries[1].pounds, 165)
     }
+
+    func testCoachAddsRepsThenWeight() {
+        func next(_ sets: [(Double, Int)]) -> LiftCoach.Suggestion? {
+            LiftCoach.next(after: Exercise(name: "Bench", sets: sets.map { LiftSet(pounds: $0.0, reps: $0.1) }))
+        }
+        XCTAssertEqual(next([(135, 8), (135, 7)]), .init(pounds: 135, reps: 8))
+        XCTAssertEqual(next([(135, 10), (135, 11)]), .init(pounds: 140, reps: 8, addedWeight: true))
+        XCTAssertEqual(next([(0, 9)]), .init(pounds: 0, reps: 10))
+        XCTAssertNil(next([]))
+    }
+
+    func testDayScore() {
+        func food(_ eaten: Int) -> Int {
+            DayScore.make(sleepHours: nil, sleepTarget: 8, eaten: eaten, budget: 2000, protein: 140, proteinTarget: 140,
+                          steps: 0, stepGoal: 10_000, trained: false, trainedDaysInPastWeek: 0).food
+        }
+        XCTAssertEqual(food(2000), 25)
+        XCTAssertLessThan(food(600), 20)
+        XCTAssertLessThan(food(2600), 20)
+        XCTAssertEqual(food(0), 0)
+        XCTAssertEqual(DayScore.growth([100, 0])[1], 1.01, accuracy: 1e-9)
+    }
+
+    func testWidgetMatchesTheAppAndRollsOverAtMidnight() {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let pounds = 160.0
+        let app = budget(steps: 4000)
+        let snapshot = DaySnapshot(day: day, eaten: 500, maintenance: app.maintenance, referenceSteps: 10_000,
+                                   goalAdjustment: app.goalAdjustment, workoutCalories: 0, workoutSteps: 0,
+                                   caloriesPerStep: EnergyModel.caloriesPerStep(pounds: pounds), steps: 4000, stepGoal: 12_000)
+        let today = snapshot.now(liveSteps: nil, at: day)
+        XCTAssertEqual(today.stepsToGo, 8000)
+        XCTAssertGreaterThan(snapshot.now(liveSteps: 9000, at: day).caloriesLeft, today.caloriesLeft)
+        let tomorrow = snapshot.now(liveSteps: 100, at: day.addingTimeInterval(86_400))
+        XCTAssertEqual(tomorrow.steps, 100)
+        XCTAssertEqual(tomorrow.stepGoal, 10_000)
+    }
 }

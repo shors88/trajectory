@@ -129,7 +129,16 @@ private struct ExerciseSection: View {
                 Button("Remove", role: .destructive, action: remove).font(.caption)
             }
         } footer: {
-            if let last { Text("Last time: \(setsText(last.sets))") }
+            if let last {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Last time: \(setsText(last.sets))")
+                    if let next = LiftCoach.next(after: last) {
+                        Text((next.pounds > 0 ? "Try \(next.pounds.formatted()) lb × \(next.reps)" : "Try \(next.reps) reps")
+                             + (next.addedWeight ? ". You hit 10s, so go up." : ""))
+                            .fontWeight(.semibold)
+                    }
+                }
+            }
         }
     }
 }

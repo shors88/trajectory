@@ -25,6 +25,7 @@ struct TrendsView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     Picker("Range", selection: $range) { ForEach(Range.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                    ScoreCard(now: now)
                     weightCard
                     sleepCard
                 }.padding()

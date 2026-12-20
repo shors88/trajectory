@@ -13,6 +13,7 @@ struct DaySummary {
     let activity: DayActivity
     let workouts: [WorkoutSession]
     let hour: Double?
+    let pounds: Double
     var eaten: Int { foods.reduce(0) { $0 + $1.calories } }
     var protein: Int { foods.reduce(0) { $0 + $1.protein } }
     var remaining: Int { budget.total - eaten }
@@ -32,7 +33,7 @@ struct DaySummary {
         workouts = store.workouts(on: day)
         activity = health.activity(on: day)
         let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) ?? day
-        let pounds = WeightTrend.smoothed(WeightTrend.merge(store.data.weights, health.weights).filter { $0.date < end })
+        pounds = WeightTrend.smoothed(WeightTrend.merge(store.data.weights, health.weights).filter { $0.date < end })
             .last?.pounds ?? store.data.profile.fallbackPounds
         let profile = store.data.profile
         let planned = plan?.steps ?? profile.referenceSteps
@@ -40,6 +41,16 @@ struct DaySummary {
                                     plannedSteps: planned, hour: nil)
         fullDay = EnergyModel.budget(profile: profile, pounds: pounds, activity: activity, logged: workouts,
                                      plannedSteps: planned, hour: hour)
+    }
+
+    /// The pieces the home screen widget needs to keep itself current.
+    func snapshot(profile: Profile) -> DaySnapshot {
+        let done = EnergyModel.workouts(logged: workouts, health: activity.workouts, pounds: pounds)
+        return DaySnapshot(day: Calendar.current.startOfDay(for: day), eaten: eaten, maintenance: budget.maintenance,
+                           referenceSteps: profile.referenceSteps, goalAdjustment: budget.goalAdjustment,
+                           workoutCalories: budget.workoutCalories, workoutSteps: done.steps,
+                           caloriesPerStep: EnergyModel.caloriesPerStep(pounds: pounds), steps: activity.steps,
+                           stepGoal: plan?.steps ?? profile.referenceSteps)
     }
 
     /// What the chat assistant is told about today.
