@@ -26,6 +26,7 @@ struct TrendsView: View {
                 VStack(spacing: 14) {
                     ScoreCard(now: now)
                     weightCard
+                    BalanceCard(now: now, since: start)
                     sleepCard
                 }.padding()
             }
