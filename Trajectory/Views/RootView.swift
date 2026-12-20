@@ -97,6 +97,8 @@ struct EnergySection: View {
             Stepper("Maintenance: \(store.data.profile.maintenance) cal", value: $store.data.profile.maintenance, in: 1200...5000, step: 25)
             Stepper("At \(store.data.profile.referenceSteps.formatted()) steps", value: $store.data.profile.referenceSteps, in: 0...30_000, step: 500)
             Picker("Goal", selection: $store.data.profile.goalAdjustment) {
+                Text("Lose ~2 lb a week (−1,000)").tag(-1000)
+                Text("Lose ~1½ lb a week (−750)").tag(-750)
                 Text("Lose ~1 lb a week (−500)").tag(-500)
                 Text("Lose ~½ lb a week (−250)").tag(-250)
                 Text("Maintain").tag(0)
@@ -104,7 +106,9 @@ struct EnergySection: View {
             }
             Stepper("Protein target: \(store.data.profile.proteinTarget) g", value: $store.data.profile.proteinTarget, in: 0...300, step: 5)
         } header: { Text("Calories") } footer: {
-            Text("Maintenance is what you eat to stay the same weight on a day with that many steps and no workout.")
+            Text("Maintenance is what you eat to stay the same weight on a day with that many steps and no workout."
+                 + (store.data.profile.goalAdjustment <= -750
+                    ? " This is a fast pace. If your lifts, sleep or energy drop, switch to a slower one." : ""))
         }
     }
 }
