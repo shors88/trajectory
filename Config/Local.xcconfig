@@ -1,0 +1,2 @@
+// Your own signing team goes in Config/Signing.xcconfig (not committed). See the README.
+#include? "Signing.xcconfig"

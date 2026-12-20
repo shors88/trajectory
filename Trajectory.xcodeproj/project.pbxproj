@@ -43,6 +43,7 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXFileReference section */
+		B1000000000000000000000A /* Local.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Local.xcconfig; path = Config/Local.xcconfig; sourceTree = "<group>"; };
 		94F03C99783BC607A199102C /* Trajectory.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Trajectory.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000000A /* TrajectoryWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TrajectoryWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -98,6 +99,7 @@
 				04B80C899FCDE5D568C96EFF /* Trajectory */,
 				A10000000000000000000001 /* Shared */,
 				A10000000000000000000002 /* Widget */,
+				B1000000000000000000000A /* Local.xcconfig */,
 				9657310FE125105CFED52B44 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -215,6 +217,7 @@
 /* Begin XCBuildConfiguration section */
 		93F521CE5F915EFFB97EDDD0 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B1000000000000000000000A /* Local.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -237,6 +240,7 @@
 		};
 		DC576E4E6528B537069B74C9 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B1000000000000000000000A /* Local.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;

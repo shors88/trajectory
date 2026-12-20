@@ -15,7 +15,7 @@ enum Demo {
         data.foods = [FoodEntry(date: at(0, 9), name: "Oatmeal and banana", calories: 420, protein: 14, slot: .breakfast),
                       FoodEntry(date: at(0, 13), name: "Chicken burrito bowl", calories: 710, protein: 52, slot: .lunch)]
         data.savedMeals = [SavedMeal(name: "Protein shake", calories: 220, protein: 40)]
-        data.plans = [DayPlan(day: now, note: "Push day, then dinner with Sam at 7", workout: "Push day",
+        data.plans = [DayPlan(day: now, note: "Push day, then dinner with Sam at 7", bullets: ["Push day at the gym", "Dinner with Sam at 7pm", "Aim for 10,000 steps"], workout: "Push day",
                               eventName: "Dinner with Sam", eventHour: 19, eventCalories: 900)]
         for back in stride(from: 700, through: 0, by: -3) {
             let wave = sin(Double(back) * 1.7) * 1.1

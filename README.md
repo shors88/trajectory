@@ -38,9 +38,10 @@ These are estimates. If your weight trend drifts from your goal over a few weeks
 
 ## Run it
 
-1. Open `Trajectory.xcodeproj` in Xcode 26 and choose your team under Signing & Capabilities. A free Apple Account works.
-2. Pick your iPhone and press Run.
-3. With a free account the app stops opening after 7 days. Press Run again to renew it. Your data stays.
+1. Create `Config/Signing.xcconfig` containing `DEVELOPMENT_TEAM = YOURTEAMID` (find it in Xcode under Signing & Capabilities; a free Apple Account works). It is git-ignored. Also change the bundle identifiers (`com.shors88.Trajectory` and `.Widget`) and the app group in `Shared/DaySnapshot.swift` and the two entitlements files to your own.
+2. Open `Trajectory.xcodeproj` in Xcode 26.
+3. Pick your iPhone and press Run.
+4. With a free account the app stops opening after 7 days. Press Run again to renew it. Your data stays.
 
 Food estimates, plan reading and Ask need a [Claude API key](https://platform.claude.com/), added in the app's Settings. Everything else works without one.
 

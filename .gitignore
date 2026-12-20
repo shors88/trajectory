@@ -11,3 +11,4 @@ build/
 *.key
 trajectory-backup*.json
 *.csv
+Config/Signing.xcconfig
