@@ -63,7 +63,8 @@ struct TodayView: View {
     }
 
     private func rationSection(_ summary: DaySummary) -> some View {
-        Section("How to split what's left") {
+        Section(summary.fullDay.total > summary.budget.total
+                ? "How to split the day, at \(summary.fullDay.expectedSteps.formatted()) steps" : "How to split what's left") {
             ForEach(summary.rations) { line in
                 HStack {
                     Label(line.title, systemImage: line.isEvent ? "person.2" : "circle.dotted")
@@ -127,6 +128,14 @@ struct BudgetHeader: View {
             }
             .frame(width: 190, height: 190)
             .accessibilityElement(children: .combine)
+            if summary.fullDay.total > summary.budget.total {
+                Text("\((summary.fullDay.total - summary.eaten).formatted()) cal left if you finish on about \(summary.fullDay.expectedSteps.formatted()) steps")
+                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            if summary.hour != nil && summary.activity.steps == 0 {
+                Text("No steps from Apple Health yet. If you've been walking, check Health > your picture > Apps > Trajectory.")
+                    .font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+            }
             HStack {
                 stat("Eaten", "\(summary.eaten.formatted())")
                 stat("Budget", "\(summary.budget.total.formatted())")
@@ -159,7 +168,7 @@ struct BudgetBreakdown: View {
     private var footnote: String {
         let b = summary.budget
         var text = summary.hour != nil
-            ? "Assumes you finish on \(b.expectedSteps.formatted()) steps, based on your plan and \(summary.activity.steps.formatted()) so far."
+            ? "Counts the \(b.expectedSteps.formatted()) steps you've taken so far, so it goes up as you walk."
             : "Based on \(b.expectedSteps.formatted()) steps."
         if b.expectedWalkingSteps < b.expectedSteps {
             text += " About \((b.expectedSteps - b.expectedWalkingSteps).formatted()) of those count under workouts instead, so they aren't added twice."

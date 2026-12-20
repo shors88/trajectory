@@ -32,8 +32,16 @@ struct RootView: View {
         .alert("Heads up", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) {
             Button("OK") {}
         } message: { Text(store.problem ?? "") }
-        .task { if welcomed && !Self.isDemo { await start() } }
-        .onChange(of: phase) { if phase == .active { now = Date(); Task { await refresh() } } }
+        .task {
+            if !Self.isDemo { store.importInbox() }
+            if welcomed && !Self.isDemo { await start() }
+        }
+        .onChange(of: phase) {
+            guard phase == .active else { return }
+            now = Date()
+            if !Self.isDemo { store.importInbox() }
+            Task { await refresh() }
+        }
         // Keeps the day and the step projection current while the app stays open.
         .task {
             while !Task.isCancelled {

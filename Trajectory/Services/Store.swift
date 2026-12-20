@@ -47,6 +47,16 @@ final class Store {
         }
     }
 
+    /// A weight log copied into the app's Documents folder from a computer is read once, then removed.
+    func importInbox(_ file: URL = URL.documentsDirectory.appending(path: "weight-import.txt")) {
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
+        let found = WeightImport.parse(text)
+        guard !found.entries.isEmpty else { return }
+        addWeights(found.entries)
+        // Keep the file if the save failed or a line couldn't be read.
+        if problem == nil, found.skipped.isEmpty { try? FileManager.default.removeItem(at: file) }
+    }
+
     // MARK: Backup
 
     func backupFile() throws -> URL {

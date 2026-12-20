@@ -31,7 +31,7 @@ budget = maintenance + step adjustment + workouts + goal
 - **Steps** above or below that use the net cost of walking, about 0.5 kcal per kg per km.
 - **Workouts** use Apple Health's active calories when it has them. Otherwise lifting is estimated at 3.5 METs and running at 1 kcal per kg per km, both net of resting.
 - **Nothing counts twice.** Steps taken during a run are removed from the walking total, and a workout that is both logged here and in Apple Health counts once.
-- **During the day** it projects where your steps will end up, and leans on your real count more as the day goes on.
+- **During the day** the headline number counts only the steps you have taken, so it rises as you walk. Underneath it shows what is left if you finish your planned steps, and the meal split uses that.
 
 These are estimates. If your weight trend drifts from your goal over a few weeks, adjust maintenance.
 

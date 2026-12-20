@@ -4,7 +4,10 @@ import Foundation
 @MainActor
 struct DaySummary {
     let day: Date
+    /// Counts only the steps taken so far, so it grows as you walk.
     let budget: Budget
+    /// What the budget will be if today's step plan happens. Same as `budget` for a finished day.
+    let fullDay: Budget
     let foods: [FoodEntry]
     let plan: DayPlan?
     let activity: DayActivity
@@ -16,7 +19,7 @@ struct DaySummary {
 
     var rations: [RationLine] {
         guard let hour else { return [] }
-        return Rationer.ration(remaining: remaining, eaten: foods.map(\.slot), plan: plan, hour: hour)
+        return Rationer.ration(remaining: fullDay.total - eaten, eaten: foods.map(\.slot), plan: plan, hour: hour)
     }
 
     init(day: Date, now: Date, store: Store, health: HealthService) {
@@ -31,17 +34,21 @@ struct DaySummary {
         let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) ?? day
         let pounds = WeightTrend.smoothed(WeightTrend.merge(store.data.weights, health.weights).filter { $0.date < end })
             .last?.pounds ?? store.data.profile.fallbackPounds
-        budget = EnergyModel.budget(profile: store.data.profile, pounds: pounds, activity: activity, logged: workouts,
-                                    plannedSteps: plan?.steps ?? store.data.profile.referenceSteps, hour: hour)
+        let profile = store.data.profile
+        let planned = plan?.steps ?? profile.referenceSteps
+        budget = EnergyModel.budget(profile: profile, pounds: pounds, activity: activity, logged: workouts,
+                                    plannedSteps: planned, hour: nil)
+        fullDay = EnergyModel.budget(profile: profile, pounds: pounds, activity: activity, logged: workouts,
+                                     plannedSteps: planned, hour: hour)
     }
 
     /// What the chat assistant is told about today.
     func context(store: Store, health: HealthService, now: Date) -> String {
         var lines = ["Now: \(now.formatted(date: .complete, time: .shortened))",
-                     "Budget today: \(budget.total) cal = \(budget.maintenance) maintenance (at \(store.data.profile.referenceSteps) steps) "
+                     "Budget from steps so far: \(budget.total) cal = \(budget.maintenance) maintenance (at \(store.data.profile.referenceSteps) steps) "
                      + "\(signed(budget.stepAdjustment)) steps \(signed(budget.workoutCalories)) workouts \(signed(budget.goalAdjustment)) goal",
                      "Eaten: \(eaten) cal, \(protein) g protein (target \(store.data.profile.proteinTarget) g). Left: \(remaining) cal",
-                     "Steps so far: \(activity.steps), expected by tonight: \(budget.expectedSteps)"]
+                     "Steps so far: \(activity.steps), expected by tonight: \(fullDay.expectedSteps), which would make the budget \(fullDay.total) cal"]
         if !foods.isEmpty {
             lines.append("Food log: " + foods.map { "\($0.slot.title): \($0.name) \($0.calories) cal" }.joined(separator: "; "))
         }
