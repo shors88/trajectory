@@ -288,6 +288,39 @@ final class TrajectoryCoreTests: XCTestCase {
                                                                  WeightEntry(date: start.addingTimeInterval(3600), pounds: 170)]))
     }
 
+    /// 28 logged days and a weigh-in every 4 days, losing `perWeek` pounds a week in a straight line.
+    func scaleEstimate(net: Int, perWeek: Double, loggedDays: Int = 28, current: Int = 2500) -> MaintenanceEstimate? {
+        let calendar = Calendar.current, start = calendar.startOfDay(for: day)
+        let days = balanceDays(Array(repeating: net, count: loggedDays), from: start)
+        let weights = stride(from: 0, through: 28, by: 4).map { (i: Int) -> WeightEntry in
+            WeightEntry(date: calendar.date(byAdding: .hour, value: i * 24 + 8, to: start)!, pounds: 180 - Double(i) * perWeek / 7)
+        }
+        return BalanceHistory.maintenanceEstimate(logged: days, weights: weights, current: current)
+    }
+
+    func testEstimateRaisesMaintenanceWhenTheScaleFallsFaster() {
+        // Calories say 4 lb in 4 weeks, the scale says 6: about 250 cal a day more burned than set.
+        let estimate = scaleEstimate(net: -500, perWeek: 1.5)
+        XCTAssertEqual(estimate?.suggested, 2750)
+        XCTAssertEqual(estimate?.change, 250)
+        XCTAssertEqual(estimate?.days, 28)
+        XCTAssertEqual(estimate?.weighIns, 8)
+    }
+
+    func testEstimateSettlesOnceUsed() {
+        // With maintenance raised by 250, each logged day sits 250 further below it and the gap is gone.
+        XCTAssertNil(scaleEstimate(net: -750, perWeek: 1.5, current: 2750))
+    }
+
+    func testEstimateLowersMaintenanceWhenTheScaleHoldsUp() {
+        // Calories say 4 lb, the scale says 2: about 250 cal a day less burned than set.
+        XCTAssertEqual(scaleEstimate(net: -500, perWeek: 0.5)?.suggested, 2250)
+    }
+
+    func testEstimateWaitsForTwoWeeksOfLoggedFood() {
+        XCTAssertNil(scaleEstimate(net: -500, perWeek: 1.5, loggedDays: 10))
+    }
+
     func testCoachAddsRepsThenWeight() {
         func next(_ sets: [(Double, Int)]) -> LiftCoach.Suggestion? {
             LiftCoach.next(after: Exercise(name: "Bench", sets: sets.map { LiftSet(pounds: $0.0, reps: $0.1) }))

@@ -27,12 +27,15 @@ struct BalanceCard: View {
             .filter { $0 < today && $0 >= earliest }.sorted()
     }
 
+    /// Days with food logged here, worked out from the maintenance that is set now.
+    private var logged: [Day] { dates.map { Day(date: $0, net: net($0)) } }
+
     /// Logged days plus written-down balances for days with no food logged.
-    private var days: [Day] {
+    private func merged(_ logged: [Day]) -> [Day] {
         let today = Calendar.current.startOfDay(for: now)
-        let logged = Dictionary(uniqueKeysWithValues: dates.map { ($0, net($0)) })
         let imported = store.data.balances.filter { $0.day < today && $0.day >= earliest }
-        return BalanceHistory.days(logged: logged, imported: imported).map { Day(date: $0.day, net: $0.net) }
+        return BalanceHistory.days(logged: Dictionary(uniqueKeysWithValues: logged.map { ($0.date, $0.net) }), imported: imported)
+            .map { Day(date: $0.day, net: $0.net) }
     }
 
     private func net(_ day: Date) -> Int {
@@ -44,8 +47,10 @@ struct BalanceCard: View {
     }
 
     /// Does the scale agree with the calories? Shown under the chart.
-    @ViewBuilder private func scaleCheck(_ days: [Day]) -> some View {
+    @ViewBuilder private func scaleCheck(_ days: [Day], logged: [Day]) -> some View {
         let weights = WeightTrend.merge(store.data.weights, health.weights)
+        let estimate = BalanceHistory.maintenanceEstimate(logged: logged.map { ($0.date, $0.net) }, weights: weights,
+                                                          current: store.data.profile.maintenance)
         let check = BalanceHistory.check(days: days.map { ($0.date, $0.net) }, weights: weights)
         let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false))
         Text("Does the scale agree?").font(.subheadline.weight(.semibold))
@@ -59,7 +64,9 @@ struct BalanceCard: View {
                 Label("The scale is \(abs(check.gap).formatted(.number.precision(.fractionLength(1)))) lb \(check.gap < 0 ? "lower" : "higher") than the calories predict",
                       systemImage: "exclamationmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
             }
-            if check.confident {
+            if let estimate {
+                maintenanceEstimate(estimate)
+            } else if check.confident {
                 if !check.linesUp {
                     Text("Your real maintenance may be about \(abs(check.maintenanceOffset).formatted()) cal a day \(check.maintenanceOffset > 0 ? "higher" : "lower") than the \(store.data.profile.maintenance.formatted()) you set.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -77,9 +84,19 @@ struct BalanceCard: View {
         }
     }
 
+    /// Real maintenance from logged food and the scale, with a button to use it.
+    @ViewBuilder private func maintenanceEstimate(_ estimate: MaintenanceEstimate) -> some View {
+        Text("Your real maintenance looks like about \(estimate.suggested.formatted()) cal, \(abs(estimate.change).formatted()) \(estimate.change > 0 ? "more" : "less") than the \(estimate.current.formatted()) you set. "
+             + "That's from \(estimate.days) days of logged food and \(estimate.weighIns) weigh-ins.")
+            .font(.caption).foregroundStyle(.secondary)
+        Button("Use \(estimate.suggested.formatted()) cal") { store.data.profile.maintenance = estimate.suggested }
+            .buttonStyle(.bordered).font(.subheadline.weight(.semibold))
+    }
+
     var body: some View {
         let dates = dates
-        let days = days
+        let logged = logged
+        let days = merged(logged)
         let summary = BalanceHistory.summary(days.map(\.net))
         let average = summary?.average ?? 0
         Card {
@@ -104,7 +121,7 @@ struct BalanceCard: View {
                 Text("Green is below maintenance, orange above. Maintenance here means what you burned that day from your base number, steps and workouts, before your goal.")
                     .font(.caption).foregroundStyle(.secondary)
                 Divider()
-                scaleCheck(days)
+                scaleCheck(days, logged: logged)
             }
         }
         .task(id: dates.count) { for day in dates { await health.refresh(day) } }

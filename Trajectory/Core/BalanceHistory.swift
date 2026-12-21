@@ -94,3 +94,30 @@ extension BalanceHistory {
                             actual: slope * (xs.last ?? 0))
     }
 }
+
+/// What maintenance looks like from the scale, next to the number that is set.
+struct MaintenanceEstimate: Equatable {
+    var current: Int
+    var suggested: Int
+    /// Days with food logged, and weigh-ins, that it rests on.
+    var days: Int
+    var weighIns: Int
+    var change: Int { suggested - current }
+}
+
+extension BalanceHistory {
+    /// Real maintenance worked out from logged food and the scale: the set number moved by however far the scale
+    /// says the calories are off, rounded to 10.
+    /// Pass only days with food logged here. Their balances are worked out from the set maintenance, so once the
+    /// suggestion is used they move with it and the gap closes. Written-down balances don't move, so including them
+    /// would keep suggesting a change after it had been made.
+    /// Nil until there are 14 logged days and a confident scale read, or when the change would be under 50 cal.
+    static func maintenanceEstimate(logged: [(day: Date, net: Int)], weights: [WeightEntry], current: Int,
+                                    calendar: Calendar = .current) -> MaintenanceEstimate? {
+        guard let check = check(days: logged, weights: weights, calendar: calendar),
+              check.confident, check.balanceDays >= 14 else { return nil }
+        let suggested = Int((Double(current + check.maintenanceOffset) / 10).rounded()) * 10
+        guard abs(suggested - current) >= 50 else { return nil }
+        return MaintenanceEstimate(current: current, suggested: suggested, days: check.balanceDays, weighIns: check.weighIns)
+    }
+}
