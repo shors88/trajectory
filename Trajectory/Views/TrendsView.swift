@@ -10,7 +10,7 @@ struct TrendsView: View {
     @Environment(Store.self) private var store
     @Environment(HealthService.self) private var health
     var now: Date
-    @State private var range = Range.all
+    @State private var range = Range.month
     @State private var importing = false
     @State private var addingWeight = false
     @State private var newWeight = ""
